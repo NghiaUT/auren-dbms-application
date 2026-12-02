@@ -11,6 +11,7 @@
 1. [Tổng quan Dự án & Điểm nhấn DBMS](#1-tổng-quan-dự-án--điểm-nhấn-dbms)
 2. [Kiến trúc & Cấu trúc Thư mục](#2-kiến-trúc--cấu-trúc-thư-mục)
 3. [Hướng dẫn Khởi chạy qua Docker Compose (Khuyên dùng)](#3-hướng-dẫn-khởi-chạy-qua-docker-compose-khuyên-dùng)
+   - [3.1. Chế độ Demo thực tế (Log SQL gọn, không lặp 2 lần)](#31-chế-độ-demo-thực-tế-log-sql-gọn-không-lặp-2-lần)
 4. [Hướng dẫn Khởi chạy Trực tiếp trên Máy Local](#4-hướng-dẫn-khởi-chạy-trực-tiếp-trên-máy-local)
 5. [Hệ thống Tạo sinh Dữ liệu Mẫu (`seed` & `seed:large`)](#5-hệ-thống-tạo-sinh-dữ-liệu-mẫu-seed--seedlarge)
 6. [Tài khoản Demo theo Phân quyền (RBAC)](#6-tài-khoản-demo-theo-phân-quyền-rbac)
@@ -92,6 +93,43 @@ Compose đợi MySQL nhận kết nối TCP, chạy `db:setup` để tạo bản
 Khi cập nhật checkout có volume cũ, chạy lại `docker compose up -d`. Bootstrap bổ sung cột `users.is_active` với mặc định active và áp dụng index còn thiếu. Để chạy bootstrap thủ công, dùng `docker compose run --rm seeder`. Dùng `docker compose down` để dừng và giữ volume.
 
 Để reset dữ liệu **demo đã xác định có thể xóa**, dừng API bằng `docker compose stop web api`, chạy `docker compose run --rm seeder sh -c "npm ci && npm run db:init && npm run seed"`, rồi chạy `docker compose up -d`. Lệnh `seed` trực tiếp sẽ xóa dữ liệu trong 16 bảng trước khi nạp lại. Dùng project Compose riêng nếu cần demo sạch mà vẫn giữ volume hiện tại.
+
+### 3.1. Chế độ Demo thực tế (Log SQL gọn, không lặp 2 lần)
+
+Khi chạy chế độ phát triển mặc định (`docker compose up -d`), frontend dùng Vite `dev` nên `<React.StrictMode>` gọi `useEffect` hai lần mỗi lượt mở trang (làm log SQL bị lặp x2), đồng thời `healthcheck` bắn `GET /health` và `GET /api` mỗi 5 giây.
+
+Để trình diễn trước Hội đồng với log SQL sạch và gọn, dùng tệp override `docker-compose.demo.yml`:
+
+- **Khởi động toàn bộ hệ thống ở chế độ Demo**:
+  ```bash
+  docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d
+  docker compose -f docker-compose.yml -f docker-compose.demo.yml ps -a
+  ```
+- **Mở cửa sổ terminal xem log SQL thuần theo thời gian thực** (đặt song song với trình duyệt tại [http://localhost:5173](http://localhost:5173)):
+  ```bash
+  docker compose -f docker-compose.yml -f docker-compose.demo.yml logs -f --tail=0 api
+  ```
+- **Tùy chỉnh số dòng preview cho `SELECT`** (mặc định `docker-compose.demo.yml` đặt `SQL_LOG_PREVIEW_ROWS=0` để ẩn preview cho gọn; có thể bật lại 2 dòng nếu cần):
+  - PowerShell:
+    ```powershell
+    $env:SQL_LOG_PREVIEW_ROWS="2"; docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d api
+    ```
+  - Bash:
+    ```bash
+    SQL_LOG_PREVIEW_ROWS=2 docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d api
+    ```
+- **Reset dữ liệu demo sạch và đặt lại bộ đếm giới hạn đăng nhập (`authLimiter`) ngay trước giờ báo cáo**:
+  ```bash
+  docker compose -f docker-compose.yml -f docker-compose.demo.yml stop web api
+  docker compose -f docker-compose.yml -f docker-compose.demo.yml run --rm seeder sh -c "npm ci --no-audit --no-fund && npm run db:init && npm run seed"
+  docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d
+  ```
+- **Dừng hệ thống sau khi demo** (giữ nguyên volume dữ liệu):
+  ```bash
+  docker compose -f docker-compose.yml -f docker-compose.demo.yml down
+  ```
+
+> **Lưu ý:** Ở chế độ demo, `web` chạy bản build production (`vite build` + `vite preview`) nên không có Hot Reload; nếu chỉnh sửa mã nguồn frontend trong lúc đang chạy demo, hãy khởi động lại container `web` bằng `docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --force-recreate web`.
 
 ## 4. Hướng dẫn Khởi chạy Trực tiếp trên Máy Local
 

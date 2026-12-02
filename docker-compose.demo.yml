@@ -1,0 +1,44 @@
+# ============================================================================
+# File: docker-compose.demo.yml
+# Vai trò: Tệp override cho buổi demo thực tế (chạy chồng lên docker-compose.yml):
+#   - api: Tắt dòng preview SELECT mặc định (SQL_LOG_PREVIEW_ROWS=0) cho log gọn;
+#          dùng TCP healthcheck cổng 4000 để tránh spam GET /health mỗi 5 giây.
+#   - web: Chạy production build (vite build + vite preview) trên cổng 5173 để
+#          vô hiệu double-mount của React.StrictMode (hết lặp log API/SQL x2);
+#          healthcheck gọi trang chủ "/" thay vì "/api" để không spam backend log.
+# Cách dùng:
+#   docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d
+# ============================================================================
+
+services:
+  api:
+    environment:
+      SQL_LOG_PREVIEW_ROWS: ${SQL_LOG_PREVIEW_ROWS:-0}
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          'const s = require("node:net").connect(4000, "127.0.0.1", () => { s.end(); process.exit(0); }); s.on("error", () => process.exit(1));',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+
+  web:
+    command: >
+      sh -c "([ -d node_modules/vite ] || npm ci --no-audit --no-fund) && npm run build && npm run preview -- --host 0.0.0.0 --port 5173"
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          'fetch("http://127.0.0.1:5173/").then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 24
+      start_period: 30s

@@ -17,7 +17,7 @@ services:
       MYSQL_DATABASE: ${DB_NAME:-luxury_furniture}
       TZ: Asia/Ho_Chi_Minh
     ports:
-      - '127.0.0.1:${DB_PORT:-3306}:3306'
+      - '127.0.0.1:${DB_PORT:-3308}:3306'
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
@@ -25,7 +25,8 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
-      test: ['CMD-SHELL', 'MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysql -h 127.0.0.1 -uroot -e "SELECT 1"']
+      test:
+        ['CMD-SHELL', 'MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysql -h 127.0.0.1 -uroot -e "SELECT 1"']
       interval: 5s
       timeout: 5s
       retries: 15
@@ -85,7 +86,13 @@ services:
       - backend_node_modules:/app/backend/node_modules
     command: npm run dev
     healthcheck:
-      test: ['CMD', 'node', '-e', 'fetch("http://127.0.0.1:4000/health").then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))']
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          'fetch("http://127.0.0.1:4000/health").then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))',
+        ]
       interval: 5s
       timeout: 5s
       retries: 12
@@ -110,7 +117,13 @@ services:
     command: >
       sh -c "npm ci --no-audit --no-fund && npm run dev -- --host 0.0.0.0"
     healthcheck:
-      test: ['CMD', 'node', '-e', 'fetch("http://127.0.0.1:5173/api").then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))']
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          'fetch("http://127.0.0.1:5173/api").then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))',
+        ]
       interval: 5s
       timeout: 5s
       retries: 18

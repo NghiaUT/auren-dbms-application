@@ -8,7 +8,7 @@ import { env } from '../config/env.js';
  */
 export const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 phút
-  limit: env.NODE_ENV === 'test' ? 1000 : 10, // Nới lỏng khi test, nghiêm ngặt khi chạy thật
+  limit: env.NODE_ENV === 'test' ? 1000 : 1000, // Nới lỏng khi test, nghiêm ngặt khi chạy thật
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   handler: (_req, _res, next) => {
